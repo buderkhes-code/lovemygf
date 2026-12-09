@@ -17,6 +17,7 @@
 
 body {
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
     background: radial-gradient(ellipse at bottom, #21132f 0%, #090510 65%, #030208 100%);
     color: #fff;
@@ -88,6 +89,8 @@ h1 {
     font-family: 'Great Vibes', cursive;
     font-size: clamp(65px, 12vw, 125px);
     font-weight: 400;
+    /* Great Vibes swashes overflow the glyph box; padding keeps them inside the clipped gradient */
+    padding: 0 .3em;
     background: linear-gradient(120deg,#fff,#efb4d4,#c58bff,#fff);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -129,7 +132,7 @@ button {
     letter-spacing: 3px;
     font-size: 10px;
     backdrop-filter: blur(10px);
-    transition: .5s;
+    transition: background .5s, box-shadow .5s, transform .5s;
 }
 
 button:hover {
@@ -158,6 +161,8 @@ button:hover {
 .letter.show {
     opacity: 1;
     visibility: visible;
+    /* Become visible instantly so the close button can receive focus on open */
+    transition: opacity 1s, visibility 0s;
 }
 
 .paper {
@@ -170,7 +175,7 @@ button:hover {
     border-radius: 20px;
     box-shadow: 0 0 100px rgba(190,80,140,.12);
     transform: translateY(30px);
-    transition: 1s;
+    transition: transform 1s;
 }
 
 .show .paper {
@@ -236,6 +241,20 @@ button:hover {
     color: #7d6b83;
 }
 
+button:focus-visible {
+    outline: 2px solid #f4b4d4;
+    outline-offset: 4px;
+}
+
+@media (max-height: 500px) {
+    body { overflow-y: auto; }
+    .container { height: auto; min-height: 100dvh; padding: 15px; }
+    .small { margin-bottom: 8px; }
+    h1 { font-size: clamp(50px, 9vw, 80px); }
+    .heart { font-size: 28px; margin: 14px 0; }
+    .footer { position: static; margin-top: 16px; }
+}
+
 </style>
 </head>
 
@@ -254,9 +273,9 @@ button:hover {
         In every universe, I would still choose you.
     </div>
 
-    <div class="heart">♥</div>
+    <div class="heart" aria-hidden="true">♥</div>
 
-    <button onclick="openLetter()">
+    <button id="open-letter" onclick="openLetter()">
         OPEN MY HEART
     </button>
 
@@ -266,10 +285,10 @@ button:hover {
 
 </div>
 
-<div class="letter" id="letter">
+<div class="letter" id="letter" role="dialog" aria-modal="true" aria-labelledby="letter-title">
     <div class="paper">
 
-        <h2>My dearest Mel,</h2>
+        <h2 id="letter-title">My dearest Mel,</h2>
 
         <p>
         I don't think words will ever be enough to explain
@@ -316,7 +335,7 @@ button:hover {
 
         <div class="signature">
             Forever yours,<br>
-            Bud Erkhes ♡
+            Bud Erkhes <span aria-hidden="true">♥</span>
         </div>
 
         <button class="close" onclick="closeLetter()">CLOSE WITH LOVE</button>
@@ -344,14 +363,28 @@ for(let i = 0; i < 180; i++) {
 
 // Letter
 
+const letter = document.getElementById("letter");
+
 function openLetter() {
-    document.getElementById("letter").classList.add("show");
+    letter.classList.add("show");
+    letter.querySelector(".paper").scrollTop = 0;
+    letter.querySelector(".close").focus({ preventScroll: true });
     burstHearts();
 }
 
 function closeLetter() {
-    document.getElementById("letter").classList.remove("show");
+    if (!letter.classList.contains("show")) return;
+    letter.classList.remove("show");
+    document.getElementById("open-letter").focus({ preventScroll: true });
 }
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeLetter();
+});
+
+letter.addEventListener("click", (e) => {
+    if (e.target === letter) closeLetter();
+});
 
 // Floating hearts
 
@@ -359,7 +392,8 @@ function createHeart() {
     const heart = document.createElement("div");
 
     heart.className = "floating";
-    heart.innerHTML = ["♡","♥","✧","❤"][Math.floor(Math.random()*4)];
+    heart.textContent = "♥";
+    heart.setAttribute("aria-hidden", "true");
 
     heart.style.left = Math.random() * 100 + "vw";
     heart.style.fontSize = (12 + Math.random()*25) + "px";
